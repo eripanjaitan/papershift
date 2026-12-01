@@ -19,6 +19,7 @@
 | 1.3 (SDK, 2026-11-26) | targetSdk raised from 36 to 37 (Android 17); compileSdk set to 37.2 because Compose 1.13 requires 37.1 or newer; Android 17 added to the device matrix. |
 | 1.3 (conflicts, 2026-11-27) | EC-18 added: detect and pause on wallpaper changes made outside PaperShift (decision #10); EC-15 updated; new Settings toggle in §5.2. |
 | 1.3 (home only, 2026-11-27) | "Home screen only" option added to v1.0 (decision #11): sets `FLAG_SYSTEM` only and ignores lock-screen changes in EC-18; EC-16, EC-17, §5.1, §5.2, §9 updated; TC-UX-06 added. |
+| 1.3 (Shift Now fix, 2026-11-30) | Real-device report: after a Battery Saver skip, Shift Now appeared to do nothing and the status kept saying "Skipped". Shift Now is now expedited work (§4.3), and a pending Shift Now shows "Updating wallpaper…" instead of the last skip. |
 
 ---
 
@@ -241,7 +242,7 @@ The system stores its own copy of the applied wallpaper (e.g. under `/data/syste
 | :--- | :--- |
 | Periodic work | `PeriodicWorkRequestBuilder<ShiftWorker>(12, HOURS, 2, HOURS)`, unique name `papershift.rotation`, **no initial delay**: WorkManager already places the first run in the flex window, 10–12 h after enqueue (an extra 12 h delay would push it to ~22 h) |
 | Enqueue policy | `ExistingPeriodicWorkPolicy.UPDATE` — re-enqueued whenever source, network or battery settings change, so new constraints take effect without resetting the cadence |
-| Immediate shift | On Start and on **Shift Now**: `OneTimeWorkRequest` (non-expedited), unique name `papershift.shift_now`, `ExistingWorkPolicy.KEEP` (ignores double taps) |
+| Immediate shift | On Start and on **Shift Now**: `OneTimeWorkRequest`, **expedited** with `OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST`, unique name `papershift.shift_now`, `ExistingWorkPolicy.KEEP` (ignores double taps). Expedited because an ordinary job can be held back by Battery Saver or an OEM battery manager while the app is "Optimized", and KEEP then ignored every later tap. Expedited work allows network constraints only, which matches the manual constraints. On Android 10–11 it runs as a short foreground task with a minimal "Updating wallpaper…" notification (channel `shift_progress`) |
 | Network constraint | Gallery: `NOT_REQUIRED`. Bing: `CONNECTED`, or `UNMETERED` when "Unmetered networks only" is ON |
 | Battery constraint | `setRequiresBatteryNotLow(true)` when "Pause on Low Battery" is ON |
 | Backoff | `BackoffPolicy.EXPONENTIAL`, 15 min initial |

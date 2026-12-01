@@ -3,6 +3,7 @@ package com.papershift.work
 import android.content.Context
 import androidx.work.Configuration
 import androidx.work.NetworkType
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
@@ -83,6 +84,16 @@ class RotationSchedulerTest {
         val next = infos(RotationScheduler.PERIODIC_WORK).single().nextScheduleTimeMillis
         assertThat(next - before).isAtLeast(TimeUnit.HOURS.toMillis(10))
         assertThat(next - before).isAtMost(TimeUnit.HOURS.toMillis(12) + TimeUnit.MINUTES.toMillis(1))
+    }
+
+    @Test
+    fun `shift now is an expedited request`() {
+        // Building an expedited request with a battery constraint would throw, so this
+        // also checks that the manual constraints are valid for it, in both modes.
+        RotationScheduler.shiftNowRequest(on)
+        val spec = RotationScheduler.shiftNowRequest(waiting).workSpec
+        assertThat(spec.expedited).isTrue()
+        assertThat(spec.outOfQuotaPolicy).isEqualTo(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
     }
 
     @Test

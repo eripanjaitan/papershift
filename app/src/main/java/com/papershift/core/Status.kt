@@ -41,6 +41,8 @@ object StatusRules {
         val periodicDue = nextAt != null && nextAt <= now
         if (manualPending || periodicDue) {
             networkWait(settings, conditions)?.let { return RotationStatus.Waiting(it) }
+            // A requested shift is about to run. Showing the last skip instead made the tap look ignored.
+            if (manualPending) return RotationStatus.Running
             // Manual shifts ignore the battery pause (PRD §4.4).
             if (periodicDue && !manualPending && settings.pauseOnLowBattery && conditions.batteryLow) {
                 return RotationStatus.Waiting(WaitReason.Battery)

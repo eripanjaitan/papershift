@@ -1,9 +1,14 @@
 package com.papershift.work
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.papershift.PaperShiftApp
+import com.papershift.R
 
 /**
  * Thin WorkManager adapter around ShiftEngine. Constraints were already checked by
@@ -27,7 +32,33 @@ class ShiftWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         return if (result.retry) Result.retry() else Result.success()
     }
 
+    /**
+     * Needed for expedited Shift Now. Android 12+ runs expedited work as a job and never
+     * calls this; Android 10–11 run it as a short foreground task with this notification.
+     */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                PROGRESS_CHANNEL_ID,
+                applicationContext.getString(R.string.progress_channel_name),
+                NotificationManager.IMPORTANCE_MIN,
+            ).apply { description = applicationContext.getString(R.string.progress_channel_description) },
+        )
+        val notification = NotificationCompat.Builder(applicationContext, PROGRESS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(applicationContext.getString(R.string.status_running))
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setOngoing(true)
+            .build()
+        return ForegroundInfo(PROGRESS_NOTIFICATION_ID, notification)
+    }
+
     companion object {
         const val KEY_MANUAL = "manual"
+        const val PROGRESS_CHANNEL_ID = "shift_progress"
+
+        /** Distinct from ProblemNotifier.NOTIFICATION_ID so a problem alert is never replaced. */
+        const val PROGRESS_NOTIFICATION_ID = 2
     }
 }

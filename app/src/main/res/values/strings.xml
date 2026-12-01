@@ -46,6 +46,9 @@
     <string name="notif_title_paused">Wallpaper rotation paused</string>
     <string name="notif_title_not_changing">Wallpaper not changing</string>
     <string name="notif_action_choose_folder">Choose folder</string>
+    <!-- Android 10–11 only: an expedited Shift Now runs briefly as a foreground task there. -->
+    <string name="progress_channel_name">Wallpaper updates</string>
+    <string name="progress_channel_description">Shown briefly while Shift Now changes your wallpaper.</string>
     <string name="alerts_on">Problem alerts: On</string>
     <string name="alerts_off">Problem alerts: Off — Turn on</string>
 

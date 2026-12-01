@@ -77,7 +77,26 @@ class StatusRulesTest {
         val lowBattery = online.copy(batteryLow = true)
         assertThat(derive(periodic = overdue, conditions = lowBattery)).isEqualTo(RotationStatus.Waiting(WaitReason.Battery))
         assertThat(derive(periodic = overdue, shiftNow = WorkSnapshot(WorkPhase.Enqueued, null), conditions = lowBattery))
-            .isEqualTo(RotationStatus.Scheduled(now - 1))
+            .isEqualTo(RotationStatus.Running)
+    }
+
+    @Test
+    fun `a pending shift now replaces the battery saver skip`() {
+        val status = derive(
+            state = RotationState(lastOutcome = ShiftOutcome.SKIPPED_BATTERY_SAVER),
+            shiftNow = WorkSnapshot(WorkPhase.Enqueued, null),
+        )
+        assertThat(status).isEqualTo(RotationStatus.Running)
+    }
+
+    @Test
+    fun `a pending bing shift now still explains a missing network`() {
+        val status = derive(
+            settings = on.copy(source = Source.Bing),
+            shiftNow = WorkSnapshot(WorkPhase.Enqueued, null),
+            conditions = online.copy(unmetered = false),
+        )
+        assertThat(status).isEqualTo(RotationStatus.Waiting(WaitReason.UnmeteredNetwork))
     }
 
     @Test

@@ -6,7 +6,9 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -49,14 +51,16 @@ class RotationScheduler(context: Context) {
         workManager.enqueueUniquePeriodicWork(PERIODIC_WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    /** Start and Shift Now. KEEP ignores double taps (TC-WORK-06). */
+    /**
+     * Start and Shift Now. KEEP ignores double taps (TC-WORK-06).
+     *
+     * Expedited, because the user is waiting for it: an ordinary job can be held back by
+     * Battery Saver or a phone maker's battery manager while the app is "Optimized", and
+     * with KEEP a held-back request silently swallowed every later tap. When the expedited
+     * quota runs out it falls back to an ordinary job instead of failing.
+     */
     fun shiftNow(settings: RotationSettings) {
-        val request = OneTimeWorkRequestBuilder<ShiftWorker>()
-            .setConstraints(constraintsFor(settings, manual = true))
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
-            .setInputData(workDataOf(ShiftWorker.KEY_MANUAL to true))
-            .build()
-        workManager.enqueueUniqueWork(SHIFT_NOW_WORK, ExistingWorkPolicy.KEEP, request)
+        workManager.enqueueUniqueWork(SHIFT_NOW_WORK, ExistingWorkPolicy.KEEP, shiftNowRequest(settings))
     }
 
     fun cancelAll() {
@@ -83,6 +87,13 @@ class RotationScheduler(context: Context) {
         const val INTERVAL_HOURS = 12L
         const val FLEX_HOURS = 2L
         const val BACKOFF_MINUTES = 15L
+
+        fun shiftNowRequest(settings: RotationSettings): OneTimeWorkRequest = OneTimeWorkRequestBuilder<ShiftWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setConstraints(constraintsFor(settings, manual = true))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
+            .setInputData(workDataOf(ShiftWorker.KEY_MANUAL to true))
+            .build()
 
         /**
          * Network only matters for Bing. The battery pause applies to scheduled runs only;
