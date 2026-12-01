@@ -20,12 +20,13 @@
 | 1.3 (conflicts, 2026-11-27) | EC-18 added: detect and pause on wallpaper changes made outside PaperShift (decision #10); EC-15 updated; new Settings toggle in §5.2. |
 | 1.3 (home only, 2026-11-27) | "Home screen only" option added to v1.0 (decision #11): sets `FLAG_SYSTEM` only and ignores lock-screen changes in EC-18; EC-16, EC-17, §5.1, §5.2, §9 updated; TC-UX-06 added. |
 | 1.3 (Shift Now fix, 2026-11-30) | Real-device report: after a Battery Saver skip, Shift Now appeared to do nothing and the status kept saying "Skipped". Shift Now is now expedited work (§4.3), and a pending Shift Now shows "Updating wallpaper…" instead of the last skip. |
+| 1.3 (6-hour interval, 2026-12-01) | Rotation interval changed from 12 h to 6 h with a 1 h flex window (decision #12); first scheduled run 5–6 h after Start; opening the app re-applies the schedule so existing installs switch over. Start button, status text, §1, §3, §4.3, §5.1, §5.3 and EC-10 updated. |
 
 ---
 
 ## 1. Executive Summary & Vision
 
-**PaperShift** is a lightweight, zero-bloat Android wallpaper rotation utility. Unlike heavy personalization suites that consume storage, collect telemetry, or run intrusive foreground services, PaperShift focuses strictly on one reliable core function: changing the home and lock screen wallpaper on an automated 12-hour cadence using either local device photos or curated Bing daily images.
+**PaperShift** is a lightweight, zero-bloat Android wallpaper rotation utility. Unlike heavy personalization suites that consume storage, collect telemetry, or run intrusive foreground services, PaperShift focuses strictly on one reliable core function: changing the home and lock screen wallpaper on an automated 6-hour cadence using either local device photos or curated Bing daily images.
 
 The application follows a **fetch-process-discard** architecture — reading or downloading an image into memory, center-cropping it to the screen in a single decode step, handing it to the system `WallpaperManager`, and releasing it. PaperShift never writes image bytes to its own storage.
 
@@ -37,7 +38,7 @@ The application follows a **fetch-process-discard** architecture — reading or 
 ### 1.2 Non-Goals (v1.0)
 - No accounts, cloud sync, ads, analytics or crash-reporting SDKs.
 - No in-app image browser, gallery, favorites, or editing (filters, manual crop).
-- No custom rotation intervals (12 hours is fixed by design).
+- No custom rotation intervals (6 hours is fixed by design; decision #12).
 - No live/animated wallpapers.
 - No separate home and lock screen images: PaperShift changes both screens to the same image, or only the home screen (see §9.2).
 - No mixing of Gallery and Bing sources ("Both" — see §9.2).
@@ -67,7 +68,7 @@ The application follows a **fetch-process-discard** architecture — reading or 
 |                            BACKGROUND SCHEDULER LAYER                             |
 |                                                                                   |
 |  WorkManager                                                                      |
-|  - Unique periodic work "papershift.rotation" (12h interval, 2h flex),            |
+|  - Unique periodic work "papershift.rotation" (6h interval, 1h flex),              |
 |    enqueued with ExistingPeriodicWorkPolicy.UPDATE on every settings change       |
 |  - Unique one-time work "papershift.shift_now" (Start + Shift Now)                |
 |  - Constraints (checked by WorkManager BEFORE the worker starts):                 |
@@ -145,7 +146,7 @@ Notes:
                     |       IDLE        |<------------------------------------+
                     | (no work enqueued)|                                     |
                     +---------+---------+                                     |
-                              | User taps "Start 12-Hour Rotation"            | User taps "Pause"
+                              | User taps "Start 6-Hour Rotation"             | User taps "Pause"
                               | (enqueue shift_now + periodic)                | (cancel both unique works)
                               v                                               |
                     +-------------------+   constraints unmet   +-------------+---+
@@ -191,7 +192,7 @@ Notes:
 - **Photography enthusiasts** who enjoy Bing's daily photography or rotating their own photo folders.
 
 ### 3.2 User Stories
-- As a user, I pick a folder of my photos and tap Start; my wallpaper changes immediately and then twice a day without me opening the app again.
+- As a user, I pick a folder of my photos and tap Start; my wallpaper changes immediately and then every 6 hours without me opening the app again.
 - As a user on a limited data plan, I can make sure Bing images download only on Wi-Fi.
 - As a user low on battery, I can be sure PaperShift does nothing while Battery Saver is on.
 - As a user, when something breaks (folder deleted, no photos), the app tells me what's wrong and how to fix it in one tap.
@@ -199,7 +200,7 @@ Notes:
 ### 3.3 Core Problems Solved
 1. **App bloat & disk waste:** PaperShift stores zero image files.
 2. **Setup friction:** the whole setup is the 4-step flow in §5.1.
-3. **Battery drain:** WorkManager with system-managed constraints, a 12-hour cadence, and no foreground service.
+3. **Battery drain:** WorkManager with system-managed constraints, a 6-hour cadence, and no foreground service.
 4. **Platform neutrality:** works the same on any Android 10+ device, no vendor-specific UI.
 
 ---
@@ -240,7 +241,7 @@ The system stores its own copy of the applied wallpaper (e.g. under `/data/syste
 
 | Item | Spec |
 | :--- | :--- |
-| Periodic work | `PeriodicWorkRequestBuilder<ShiftWorker>(12, HOURS, 2, HOURS)`, unique name `papershift.rotation`, **no initial delay**: WorkManager already places the first run in the flex window, 10–12 h after enqueue (an extra 12 h delay would push it to ~22 h) |
+| Periodic work | `PeriodicWorkRequestBuilder<ShiftWorker>(6, HOURS, 1, HOURS)`, unique name `papershift.rotation`, **no initial delay**: WorkManager already places the first run in the flex window, 5–6 h after enqueue (an extra full-interval delay would nearly double it). Opening the app re-applies the request with `UPDATE`, so installs scheduled by an older version pick up a changed interval |
 | Enqueue policy | `ExistingPeriodicWorkPolicy.UPDATE` — re-enqueued whenever source, network or battery settings change, so new constraints take effect without resetting the cadence |
 | Immediate shift | On Start and on **Shift Now**: `OneTimeWorkRequest`, **expedited** with `OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST`, unique name `papershift.shift_now`, `ExistingWorkPolicy.KEEP` (ignores double taps). Expedited because an ordinary job can be held back by Battery Saver or an OEM battery manager while the app is "Optimized", and KEEP then ignored every later tap. Expedited work allows network constraints only, which matches the manual constraints. On Android 10–11 it runs as a short foreground task with a minimal "Updating wallpaper…" notification (channel `shift_progress`) |
 | Network constraint | Gallery: `NOT_REQUIRED`. Bing: `CONNECTED`, or `UNMETERED` when "Unmetered networks only" is ON |
@@ -269,13 +270,13 @@ PaperShift does **not** request `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. The Sett
 **Setup flow (the "4 steps"):**
 1. Choose a source: **My Gallery** or **Bing Daily**.
 2. (Gallery only) Choose a folder via the SAF folder picker.
-3. Tap **Start 12-Hour Rotation**. Helper text under the button: *"Changes your home and lock screen."* If a live wallpaper is active, confirm replacing it (EC-09). On Android 13+, the app then asks for notification permission (optional; used only for NEEDS_ATTENTION alerts).
+3. Tap **Start 6-Hour Rotation**. Helper text under the button: *"Changes your home and lock screen."* If a live wallpaper is active, confirm replacing it (EC-09). On Android 13+, the app then asks for notification permission (optional; used only for NEEDS_ATTENTION alerts).
 4. The first wallpaper applies immediately; the status shows the next rotation time.
 
 **Components:**
 1. **Source segmented control:** My Gallery / Bing Daily. Changing it re-enqueues work (UPDATE) and does not trigger an immediate shift.
 2. **Folder row** (visible only for My Gallery): shows the folder's display name (e.g. `📁 Wallpapers/Nature`) and the number of usable images; tap to change. Picking a new folder calls `takePersistableUriPermission` on the new URI and `releasePersistableUriPermission` on the old one.
-3. **Primary button:** "Start 12-Hour Rotation" / "Pause Rotation".
+3. **Primary button:** "Start 6-Hour Rotation" / "Pause Rotation".
 4. **Shift Now** (secondary button, enabled while rotation is on): applies the next image immediately.
 5. **Status line / banner:** per the table in §2.3.
 6. **Image credit** (Bing only): the current image's `copyright` string (e.g. *"Two wild tom turkeys (© davidsdodd/Getty Images)"*), tappable to open its `copyrightlink`.
@@ -312,7 +313,7 @@ PaperShift does **not** request `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. The Sett
 - Endpoint: `https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=<market>`. Market comes from the device locale; unsupported locales fall back to `en-US`.
 - Image URL: `https://www.bing.com{urlbase}_UHD.jpg`, falling back to `_1920x1080.jpg`. Verified 2026-11-26: `_UHD.jpg` (≈ 3.7 MB), `_1920x1080.jpg` (≈ 0.3 MB) and a portrait `_1080x1920.jpg` (≈ 0.3 MB) all return `image/jpeg`.
 - Fields used: `startdate`, `urlbase`, `copyright`, `copyrightlink`. The `copyright` string is stored with the applied `startdate` so the credit can be shown (§5.1).
-- **Cadence rule (Bing publishes 1 image/day, PaperShift rotates 2×/day):**
+- **Cadence rule (Bing publishes 1 image/day, PaperShift rotates 4×/day):**
   1. If today's image (`idx=0`) has not been applied yet, apply it.
   2. Otherwise apply a random image from the 8-day archive, excluding the currently applied one.
   3. DataStore keeps the last 8 applied `startdate` values.
@@ -400,7 +401,7 @@ PaperShift does **not** request `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. The Sett
 | **EC-07** | Very large photo (e.g. 108 MP) | OOM | `ImageDecoder.setTargetSize()` decodes directly at target size | None; memory stays within budget |
 | **EC-08** | Foldable / flip device | Display size differs between folded and unfolded | Crop to the **largest** display's portrait size; the system crops further for the smaller display | Wallpaper fills both screens; outer screen shows a tighter center crop |
 | **EC-09** | Live wallpaper active | `setBitmap` replaces it | On Start, check `WallpaperManager.getWallpaperInfo() != null`; ask for confirmation. Background runs proceed once confirmed | Dialog: *"A live wallpaper is active. PaperShift will replace it with photos."* |
-| **EC-10** | OEM background restrictions | Runs delayed beyond 12 h | Documented in Settings with a link to app details (§5.2) | *"Manage in system settings →"* plus helper text |
+| **EC-10** | OEM background restrictions | Runs delayed beyond 6 h, often until the app is opened | Documented in Settings with a link to app details (§5.2) | *"Manage in system settings →"* plus helper text |
 | **EC-11** | Folder access lost (SD card removed, app data cleared, permission released) | `SecurityException` | Same as EC-01 | *"PaperShift lost access to your folder. Tap to choose it again."* + notification if permitted |
 | **EC-12** | Extreme/ultra power-saving mode | Background work blocked by the OS | No special handling; WorkManager runs once the mode ends | None |
 | **EC-13** | Wallpaper changes blocked by device policy | `isSetWallpaperAllowed()` = false or `isWallpaperSupported()` = false | Disable Start; if detected in the worker, cancel works → NEEDS_ATTENTION | *"Your device doesn't allow changing the wallpaper."* |
@@ -502,3 +503,4 @@ Decided 2026-11-26.
 | 9 | Minimum resolution | Skip images whose shorter side is < 720 px | §4.2, EC-03 |
 | 10 | Conflicting wallpaper changers (2026-11-27) | Detect outside changes by wallpaper ID and pause rather than overwrite; toggle in Settings, default on. Replaces "overwrite on next run" for manual changes | §5.2, EC-15, EC-18 |
 | 11 | Home screen only (2026-11-27) | Settings toggle, default off: change only the home screen so the phone's lock-screen photos (EC-17) or the user's own lock wallpaper stay. Extends decision #4; separate images per screen stay in v1.1 | §5.1, §5.2, EC-16, EC-17, EC-18, TC-UX-06 |
+| 12 | Rotation interval (2026-12-01) | 6 hours (was 12): `PeriodicWorkRequest(6 h, 1 h flex)`, four shifts a day. Still fixed, not user-configurable. Bing still publishes one image a day, so three of the four daily shifts use the 8-day archive | §4.3, §5.3, EC-10 |

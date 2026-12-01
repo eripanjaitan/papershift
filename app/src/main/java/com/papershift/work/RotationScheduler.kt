@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 class RotationScheduler(context: Context) {
     private val workManager = WorkManager.getInstance(context.applicationContext)
 
-    /** Start: immediate shift plus the 12-hour schedule. */
+    /** Start: immediate shift plus the 6-hour schedule. */
     fun start(settings: RotationSettings) {
         shiftNow(settings)
         updateSchedule(settings)
@@ -36,7 +36,7 @@ class RotationScheduler(context: Context) {
      * settings change applies new constraints without moving the next run (TC-WORK-04).
      *
      * No initial delay: WorkManager already runs the first period inside its flex window,
-     * 10–12 h after enqueue. Adding a 12 h delay on top pushed the first run to ~22 h.
+     * 5–6 h after enqueue. Adding a full-interval delay on top nearly doubled the first wait.
      */
     fun updateSchedule(settings: RotationSettings) {
         if (!settings.rotationEnabled) return
@@ -84,8 +84,8 @@ class RotationScheduler(context: Context) {
     companion object {
         const val PERIODIC_WORK = "papershift.rotation"
         const val SHIFT_NOW_WORK = "papershift.shift_now"
-        const val INTERVAL_HOURS = 12L
-        const val FLEX_HOURS = 2L
+        const val INTERVAL_HOURS = 6L
+        const val FLEX_HOURS = 1L
         const val BACKOFF_MINUTES = 15L
 
         fun shiftNowRequest(settings: RotationSettings): OneTimeWorkRequest = OneTimeWorkRequestBuilder<ShiftWorker>()

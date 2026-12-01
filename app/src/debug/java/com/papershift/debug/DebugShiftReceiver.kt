@@ -11,7 +11,7 @@ import com.papershift.work.ShiftWorker
 
 /**
  * Debug builds only. Runs a shift exactly like a scheduled background run (manual = false),
- * without waiting 10–12 h; WorkManager ignores `cmd jobscheduler run -f` for periodic work
+ * without waiting 5–6 h; WorkManager ignores `cmd jobscheduler run -f` for periodic work
  * that isn't due yet. Restricted to adb by the DUMP permission in the debug manifest:
  *
  *   adb shell am broadcast -n com.papershift/.debug.DebugShiftReceiver

@@ -68,22 +68,22 @@ class RotationSchedulerTest {
     }
 
     @Test
-    fun `start enqueues the immediate shift and the 12 hour schedule`() {
+    fun `start enqueues the immediate shift and the 6 hour schedule`() {
         scheduler.start(waiting)
         val periodic = infos(RotationScheduler.PERIODIC_WORK).single()
         assertThat(periodic.state).isEqualTo(WorkInfo.State.ENQUEUED)
-        assertThat(periodic.periodicityInfo!!.repeatIntervalMillis).isEqualTo(TimeUnit.HOURS.toMillis(12))
-        assertThat(periodic.periodicityInfo!!.flexIntervalMillis).isEqualTo(TimeUnit.HOURS.toMillis(2))
+        assertThat(periodic.periodicityInfo!!.repeatIntervalMillis).isEqualTo(TimeUnit.HOURS.toMillis(6))
+        assertThat(periodic.periodicityInfo!!.flexIntervalMillis).isEqualTo(TimeUnit.HOURS.toMillis(1))
         assertThat(infos(RotationScheduler.SHIFT_NOW_WORK).single().state).isEqualTo(WorkInfo.State.ENQUEUED)
     }
 
     @Test
-    fun `first scheduled rotation is 10 to 12 hours after start`() {
+    fun `first scheduled rotation is 5 to 6 hours after start`() {
         val before = System.currentTimeMillis()
         scheduler.start(waiting)
         val next = infos(RotationScheduler.PERIODIC_WORK).single().nextScheduleTimeMillis
-        assertThat(next - before).isAtLeast(TimeUnit.HOURS.toMillis(10))
-        assertThat(next - before).isAtMost(TimeUnit.HOURS.toMillis(12) + TimeUnit.MINUTES.toMillis(1))
+        assertThat(next - before).isAtLeast(TimeUnit.HOURS.toMillis(5))
+        assertThat(next - before).isAtMost(TimeUnit.HOURS.toMillis(6) + TimeUnit.MINUTES.toMillis(1))
     }
 
     @Test

@@ -47,6 +47,13 @@ class PaperShiftViewModel(app: Application) : AndroidViewModel(app) {
     private val store = graph.store
     private val scheduler = graph.scheduler
 
+    init {
+        // Re-applies the current request so an update that changes the interval (12 h → 6 h
+        // in 0.1.2) reaches installs whose schedule was created by an older version. UPDATE
+        // keeps the existing cadence otherwise, so this is a no-op on later launches.
+        viewModelScope.launch { scheduler.updateSchedule(store.settings.first()) }
+    }
+
     /** Bumped on resume so folder counts and device conditions are re-read. */
     private val refreshes = MutableStateFlow(0)
 

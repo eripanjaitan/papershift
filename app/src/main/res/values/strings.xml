@@ -8,7 +8,7 @@
     <string name="source_bing">Bing Daily</string>
     <string name="folder_none">No folder selected</string>
     <string name="folder_choose">Choose folder</string>
-    <string name="start_rotation">Start 12-Hour Rotation</string>
+    <string name="start_rotation">Start 6-Hour Rotation</string>
     <string name="pause_rotation">Pause Rotation</string>
     <string name="shift_now">Shift Now</string>
     <string name="start_helper">Changes your home and lock screen.</string>
@@ -22,7 +22,7 @@
 
     <!-- Status line (PRD §2.3) -->
     <string name="status_off">Rotation is off</string>
-    <string name="status_scheduled">Rotating every 12 hours</string>
+    <string name="status_scheduled">Rotating every 6 hours</string>
     <string name="status_next_in">Next rotation in about %1$s</string>
     <string name="status_due">Next rotation any moment now</string>
     <string name="status_running">Updating wallpaper…</string>

@@ -28,7 +28,7 @@ class ShiftWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             graph.scheduler.cancelAll()
         }
         // Periodic work stays scheduled after success; FAILED_TRANSIENT also returns success
-        // so the 12-hour cadence is unaffected (PRD §2.2 notes).
+        // so the 6-hour cadence is unaffected (PRD §2.2 notes).
         return if (result.retry) Result.retry() else Result.success()
     }
 

@@ -1,6 +1,6 @@
 # PaperShift
 
-A lightweight Android wallpaper rotator: every 12 hours it sets the home and lock screen
+A lightweight Android wallpaper rotator: every 6 hours it sets the home and lock screen
 wallpaper from a local folder or Bing's daily image, without storing any images.
 
 The full spec is in [docs/papershift_prd_v1.3.md](docs/papershift_prd_v1.3.md).

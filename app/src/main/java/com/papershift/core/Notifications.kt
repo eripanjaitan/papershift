@@ -12,7 +12,7 @@ object NotificationRules {
     /**
      * Notify only when the user has to act, only for background runs (the in-app banner
      * covers runs the user started), and only when the outcome changed, so an empty folder
-     * alerts once rather than every 12 hours. A successful shift clears any old alert.
+     * alerts once rather than on every run. A successful shift clears any old alert.
      */
     fun decide(outcome: ShiftOutcome, previous: ShiftOutcome?, manual: Boolean): NotifyAction = when {
         outcome == ShiftOutcome.SUCCESS -> NotifyAction.Clear
